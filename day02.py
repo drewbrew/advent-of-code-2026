@@ -21,8 +21,10 @@ PART_TWO_TEST_INPUTS = {
     "roygbvroygbvroygbv": 103,
 }
 
-START = "r"
 PATTERN = "roygbv"
+COMPILED_PATTERN = {
+    char: index for index, char in enumerate(PATTERN)
+}
 
 
 def part_one(puzzle: str) -> int:
@@ -30,7 +32,7 @@ def part_one(puzzle: str) -> int:
     offset = 0
     length = len(PATTERN)
     for instruction in puzzle:
-        next_location = PATTERN.index(instruction)
+        next_location = COMPILED_PATTERN[instruction]
         if next_location == offset:
             distance += length
         elif next_location < offset:
