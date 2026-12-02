@@ -43,13 +43,9 @@ def part_one(puzzle: str) -> int:
 
 def part_two(puzzle: str) -> int:
     counts = Counter(puzzle)
-    best = 0
-    for option in permutations(PATTERN, len(PATTERN)):
-        rearranged = "".join(char * counts[char] for char in option)
-        result = part_one(rearranged)
-        if result > best:
-            best = result
-    return best
+    optimal_pattern = 'rvbgyo'  # start at red and run in reverse order
+    rearranged = "".join(char * counts[char] for char in optimal_pattern)
+    return part_one(rearranged)
 
 
 def main():
