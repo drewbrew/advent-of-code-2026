@@ -113,7 +113,7 @@ def part_two(puzzle: str) -> int:
                     # then down -> move left by rotation and up by rotation
                     (x - rotation, y + square_size - rotation),
                     # then bottom right -> start with bottom left and move the
-                    # same offset
+                    # same offset (x - rotation again, y + rotation)
                     (x - rotation + square_size - rotation, y + square_size),
                 }
 
