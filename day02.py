@@ -1,5 +1,4 @@
 from collections import Counter
-from itertools import permutations
 from pathlib import Path
 
 TEST_INPUTS = {
