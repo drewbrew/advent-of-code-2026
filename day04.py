@@ -26,8 +26,10 @@ b?g??
 
 OPTIONS = 'roygbv'
 
+
 class RepeatFailed(Exception):
     """the repeat didn't work"""
+
 
 def shortest_repeat(line: str) -> int:
     chars_in_puzzle = set(line)
@@ -44,6 +46,7 @@ def shortest_repeat(line: str) -> int:
 def part_one(puzzle: str) -> int:
     """Find the shortest possible instruction set that fits the pattern"""
     result = 0
+    is_part_two = '\n' not in puzzle
     for line in puzzle.splitlines():
         chars_in_puzzle = {char for char in line if char != '?'}
         if not chars_in_puzzle or len(chars_in_puzzle) == 1:
@@ -61,6 +64,9 @@ def part_one(puzzle: str) -> int:
         for candidate in product(OPTIONS, repeat=question_marks):
             index = 0
             new_chars = []
+            if not set(candidate).issubset(chars_in_puzzle):
+                # don't care about lines with extra characters
+                continue
             for char in line:
                 if char == '?':
                     new_chars.append(candidate[index])
@@ -73,6 +79,8 @@ def part_one(puzzle: str) -> int:
             except RepeatFailed:
                 continue
             if candidate_result < best:
+                if is_part_two:
+                    print(f'new best: {best}')
                 best = candidate_result
         if best == safety_hatch:
             raise ValueError(f"Couldn't find a pattern for {line}?!?")
