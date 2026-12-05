@@ -51,29 +51,22 @@ def part_one(puzzle: str) -> int:
 
 def part_two(puzzle: str) -> int:
     buttons = puzzle.split()
-    queue: list[tuple[int, tuple[str, ...]]] = sorted(
-        (0, (button,)) for button in buttons
-    )
+    queue: list[int] = [0]
     results = {0}
-    paths_seen = set()
     heapq.heapify(queue)
     while True:
         try:
-            current_value, button_presses = heapq.heappop(queue)
+            current_value = heapq.heappop(queue)
         except IndexError:
             break
-        if button_presses in paths_seen:
-            continue
-        paths_seen.add(button_presses)
-        next_button = button_presses[-1]
-        next_value = handle_button(current_value, next_button)
-        if next_value in results:
-            # already been here
-            continue
-        results.add(next_value)
-        next_paths = [(next_value, button_presses + (button,)) for button in buttons]
-        for path in next_paths:
-            heapq.heappush(queue, path)
+
+        for next_button in buttons:
+            next_value = handle_button(current_value, next_button)
+            if next_value in results:
+                # already been here
+                continue
+            results.add(next_value)
+            heapq.heappush(queue, next_value)
 
     return sum(results)
 
