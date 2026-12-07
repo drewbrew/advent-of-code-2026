@@ -13,12 +13,13 @@ SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B"""
 
-GridType = dict[str, tuple[z3.ArithRef, z3.ArithRef]]
+Coordinate = tuple[z3.ArithRef, z3.ArithRef]
+GridType = dict[str, Coordinate]
 
 
 def parse_input(puzzle: str) -> tuple[z3.Solver, GridType]:
     solver = z3.Solver()
-    grid: dict[str, tuple[z3.ArithRef, z3.ArithRef]] = {}
+    grid: GridType = {}
     for line in puzzle.splitlines():
         if "is at" in line:
             item, *_, coordinates = line.split()
@@ -53,9 +54,7 @@ def parse_input(puzzle: str) -> tuple[z3.Solver, GridType]:
     return solver, grid
 
 
-def add_to_grid_if_needed(
-    grid: dict[str, tuple[z3.ArithRef, z3.ArithRef]], node: str
-) -> tuple[z3.ArithRef, z3.ArithRef]:
+def add_to_grid_if_needed(grid: GridType, node: str) -> Coordinate:
     try:
         return grid[node]
     except KeyError:
@@ -66,8 +65,8 @@ def add_to_grid_if_needed(
 def part_one(puzzle: str, target: str = "SHOVEL") -> tuple[int, int]:
     solver, grid = parse_input(puzzle)
     model = solver.model()
-    x_x, x_y = grid[target]
-    return model.evaluate(x_x), model.evaluate(x_y)
+    x, y = grid[target]
+    return model.evaluate(x), model.evaluate(y)
 
 
 def part_two(puzzle: str) -> tuple[int, int]:
