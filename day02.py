@@ -21,9 +21,7 @@ PART_TWO_TEST_INPUTS = {
 }
 
 PATTERN = "roygbv"
-COMPILED_PATTERN = {
-    char: index for index, char in enumerate(PATTERN)
-}
+COMPILED_PATTERN = {char: index for index, char in enumerate(PATTERN)}
 
 
 def part_one(puzzle: str) -> int:
@@ -44,7 +42,7 @@ def part_one(puzzle: str) -> int:
 
 def part_two(puzzle: str) -> int:
     counts = Counter(puzzle)
-    optimal_pattern = 'rvbgyo'  # start at red and run in reverse order
+    optimal_pattern = "rvbgyo"  # start at red and run in reverse order
     rearranged = "".join(char * counts[char] for char in optimal_pattern)
     return part_one(rearranged)
 
