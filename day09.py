@@ -217,6 +217,117 @@ def circuits(
     return networkx.simple_cycles(graph)
 
 
+def addition_would_force_loop(
+    puzzle: list[list[str]],
+    x: int,
+    y: int,
+) -> bool:
+    """Would adding this character in at this point cause a loop?"""
+    prospective_character = puzzle[y][x]
+    deltas = {
+        "-": [(1, 0), (-1, 0)],
+        "|": [(0, 1), (0, -1)],
+        "7": [(0, 1), (-1, 0)],
+        "F": [(0, 1), (1, 0)],
+        "J": [(-1, 0), (0, -1)],
+        "L": [(1, 0), (0, -1)],
+    }[prospective_character]
+    possible_neighbors = [
+        ((x + dx, y + dy), puzzle[(y + dy)][(x + dx)]) for (dx, dy) in deltas
+    ]
+    dot_found = False
+    real_x, real_y = (-1, -1)
+    for (x1, y1), neighbor in possible_neighbors:
+        if neighbor == ".":
+            if dot_found:
+                # we have more than one dot. bail
+                return not puzzle_is_workable(puzzle)
+            dot_found = True
+            real_x = x1
+            real_y = y1
+    if not dot_found:
+        # everything is bounded?
+        # almost certainly unworkable
+        return not puzzle_is_workable(puzzle)
+    delta_x = real_x - x
+    delta_y = real_y - y
+    # now find THAT node's neighbors
+    up, down, left, right = get_neighbors(puzzle, real_x, real_y)
+    route_up_possible = up in ROUTE_UP_OPTIONS and (real_x, real_y - 1) != (x, y)
+    route_left_possible = left in ROUTE_LEFT_OPTIONS and (real_x - 1, real_y) != (x, y)
+    route_right_possible = right in ROUTE_RIGHT_OPTIONS and (real_x + 1, real_y) != (x, y)
+    route_down_possible = down in ROUTE_DOWN_OPTIONS and (real_x, real_y + 1) != (x, y)
+    if (
+        route_right_possible
+        + route_left_possible
+        + route_up_possible
+        + route_down_possible
+        == 1
+    ):
+        # we have a force
+        # place it and see if it would cause a loop
+        if route_down_possible:
+            match (delta_x, delta_y):
+                case (1, 0):
+                    # came in from the left, going down
+                    new_char = "7"
+                case (-1, 0):
+                    # came in from the right, going down
+                    new_char = "F"
+                case (0, 1):
+                    new_char = '|'
+                case (0, -1):
+                    # came in from above, going down
+                    new_char = "|"
+        if route_up_possible:
+            match (delta_x, delta_y):
+                case (1, 0):
+                    # came in from the left, going up
+                    new_char = "J"
+                case (-1, 0):
+                    # came in from the right
+                    new_char = "L"
+                case (0, 1):
+                    new_char = '|'
+                case (0, -1):
+                    new_char = "|"
+        if route_right_possible:
+            match (delta_x, delta_y):
+                case (1, 0):
+                    # came in from the left, going right
+                    new_char = "-"
+                case (-1, 0):
+                    # in from the right
+                    new_char = '-'
+                case (0, 1):
+                    # from below
+                    new_char = "F"
+                case (0, -1):
+                    # from above
+                    new_char = "L"
+        if route_left_possible:
+            match (delta_x, delta_y):
+                case (1, 0):
+                    # came in from the left, going left
+                    new_char = '-'
+                case (-1, 0):
+                    # from the right
+                    new_char = "-"
+                case (0, 1):
+                    # from below
+                    new_char = "7"
+                case (0, -1):
+                    # from above
+                    new_char = "J"
+        assert puzzle[real_y][real_x] == '.'
+        puzzle[real_y][real_x] = new_char
+        valid = puzzle_is_workable(puzzle)
+        puzzle[real_y][real_x] = '.'
+        return not valid
+
+    return False
+
+
 def puzzle_is_workable(puzzle: list[list[str]] | networkx.Graph) -> bool:
     if isinstance(puzzle, networkx.Graph):
         graph = puzzle
@@ -273,7 +384,7 @@ def take_a_guess(  # noqa: C901
     """Find a location with at least one trace coming into it, then fill in possibilities"""
     candidates = []
     for x, y in set(dots).difference(skip_coordinates):
-        if puzzle[y][x] != '.':
+        if puzzle[y][x] != ".":
             dots.remove((x, y))
             continue
         up, down, left, right = get_neighbors(puzzle, x, y)
@@ -308,33 +419,33 @@ def take_a_guess(  # noqa: C901
             if can_go_down(down):
                 new_puzzle = clone_puzzle(puzzle)
                 new_puzzle[y][x] = "F"
-                if puzzle_is_workable(new_puzzle):
+                if not addition_would_force_loop(new_puzzle, x, y):
                     candidates.append(new_puzzle)
             if can_go_up(up):
                 new_puzzle = clone_puzzle(puzzle)
                 new_puzzle[y][x] = "L"
-                if puzzle_is_workable(new_puzzle):
+                if not addition_would_force_loop(new_puzzle, x, y):
                     candidates.append(new_puzzle)
             if can_go_left(left):
                 new_puzzle = clone_puzzle(puzzle)
                 new_puzzle[y][x] = "-"
-                if puzzle_is_workable(new_puzzle):
+                if not addition_would_force_loop(new_puzzle, x, y):
                     candidates.append(new_puzzle)
         if can_go_left(left):
             if can_go_up(up):
                 new_puzzle = clone_puzzle(puzzle)
                 new_puzzle[y][x] = "7"
-                if puzzle_is_workable(new_puzzle):
+                if not addition_would_force_loop(new_puzzle, x, y):
                     candidates.append(new_puzzle)
             if can_go_down(down):
                 new_puzzle = clone_puzzle(puzzle)
                 new_puzzle[y][x] = "J"
-                if puzzle_is_workable(new_puzzle):
+                if not addition_would_force_loop(new_puzzle, x, y):
                     candidates.append(new_puzzle)
         if can_go_up(up) and can_go_down(down):
             new_puzzle = clone_puzzle(puzzle)
             new_puzzle[y][x] = "|"
-            if puzzle_is_workable(new_puzzle):
+            if not addition_would_force_loop(new_puzzle, x, y):
                 candidates.append(new_puzzle)
         if candidates:
             return candidates, skip_coordinates + [(x, y)]
@@ -428,8 +539,8 @@ def part_two(raw_puzzle: str) -> int:
     heapq.heappush(
         candidates,
         (
-            coordinates_skipped,
             part_one_result,
+            coordinates_skipped,
             dots,
         ),
     )
@@ -442,8 +553,8 @@ def part_two(raw_puzzle: str) -> int:
         steps_run += 1
         try:
             (
-                candidate_coordinates_skipped,
                 puzzle,
+                candidate_coordinates_skipped,
                 internal_dots,
             ) = heapq.heappop(candidates)
         except IndexError:
@@ -474,7 +585,11 @@ def part_two(raw_puzzle: str) -> int:
                 return print_cost(puzzle)
             # run through part 1 as many times as possible on this candidate
             if debug_by_print:
-                print("run through p1", len(candidate_coordinates_skipped), len(internal_dots))
+                print(
+                    "run through p1",
+                    len(candidate_coordinates_skipped),
+                    len(internal_dots),
+                )
             while True:
                 new_puzzle = infer_shapes(puzzle)
                 if puzzles_equivalent(puzzle, new_puzzle):
@@ -492,8 +607,8 @@ def part_two(raw_puzzle: str) -> int:
             heapq.heappush(
                 candidates,
                 (
-                    coordinates_skipped,
                     puzzle,
+                    coordinates_skipped,
                     internal_dots[:],
                 ),
             )
@@ -504,8 +619,8 @@ def part_two(raw_puzzle: str) -> int:
                 heapq.heappush(
                     candidates,
                     (
-                        [],
                         new_candidate,
+                        [],
                         internal_dots[:],
                     ),
                 )
