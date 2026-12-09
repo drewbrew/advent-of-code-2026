@@ -266,76 +266,78 @@ def clone_puzzle(puzzle: list[list[str]]) -> list[list[str]]:
 
 
 def take_a_guess(  # noqa: C901
-    puzzle: list[list[str]], skip_coordinates: list[tuple[int, int]]
+    puzzle: list[list[str]],
+    dots: list[tuple[int, int]],
+    skip_coordinates: list[tuple[int, int]],
 ) -> tuple[list[list[list[str]]], list[tuple[int, int]]]:
     """Find a location with at least one trace coming into it, then fill in possibilities"""
     candidates = []
-    for y, row in enumerate(puzzle):
-        for x, char in enumerate(row):
-            if (x, y) in skip_coordinates or char != ".":
-                continue
-            up, down, left, right = get_neighbors(puzzle, x, y)
-            # valid_directions = {
-            #     "right": can_go_right(right),
-            #     "left": can_go_left(left),
-            #     "down": can_go_down(down),
-            #     "up": can_go_up(up),
-            # }
-            # confirmed_neighbors = {
-            #     "right": valid_directions["right"] and right != ".",
-            #     "left": valid_directions["left"] and left != ".",
-            #     "up": valid_directions["up"] and up != ".",
-            #     "down": valid_directions["down"] and down != ".",
-            # }
-            # confirmed_neighbor_count = sum(confirmed_neighbors.values())
-            # if confirmed_neighbor_count == 2:
-            #     raise ValueError("this should have already been solved")
-            # if confirmed_neighbor_count == 1:
-            #     direction = [key for (key, val) in confirmed_neighbors.items() if val][
-            #         0
-            #     ]
-            #     valid_destinations = [
-            #         key
-            #         for (key, val) in valid_directions.items()
-            #         if val and key != direction
-            #     ]
-            #     if len(valid_destinations) >= 2:
-            #         # ok, we know we have one definite path and several other optional paths
+    for x, y in set(dots).difference(skip_coordinates):
+        if puzzle[y][x] != '.':
+            dots.remove((x, y))
+            continue
+        up, down, left, right = get_neighbors(puzzle, x, y)
+        # valid_directions = {
+        #     "right": can_go_right(right),
+        #     "left": can_go_left(left),
+        #     "down": can_go_down(down),
+        #     "up": can_go_up(up),
+        # }
+        # confirmed_neighbors = {
+        #     "right": valid_directions["right"] and right != ".",
+        #     "left": valid_directions["left"] and left != ".",
+        #     "up": valid_directions["up"] and up != ".",
+        #     "down": valid_directions["down"] and down != ".",
+        # }
+        # confirmed_neighbor_count = sum(confirmed_neighbors.values())
+        # if confirmed_neighbor_count == 2:
+        #     raise ValueError("this should have already been solved")
+        # if confirmed_neighbor_count == 1:
+        #     direction = [key for (key, val) in confirmed_neighbors.items() if val][
+        #         0
+        #     ]
+        #     valid_destinations = [
+        #         key
+        #         for (key, val) in valid_directions.items()
+        #         if val and key != direction
+        #     ]
+        #     if len(valid_destinations) >= 2:
+        #         # ok, we know we have one definite path and several other optional paths
 
-            if can_go_right(right):
-                if can_go_down(down):
-                    new_puzzle = clone_puzzle(puzzle)
-                    new_puzzle[y][x] = "F"
-                    if puzzle_is_workable(new_puzzle):
-                        candidates.append(new_puzzle)
-                if can_go_up(up):
-                    new_puzzle = clone_puzzle(puzzle)
-                    new_puzzle[y][x] = "L"
-                    if puzzle_is_workable(new_puzzle):
-                        candidates.append(new_puzzle)
-                if can_go_left(left):
-                    new_puzzle = clone_puzzle(puzzle)
-                    new_puzzle[y][x] = "-"
-                    if puzzle_is_workable(new_puzzle):
-                        candidates.append(new_puzzle)
-            if can_go_left(left):
-                if can_go_up(up):
-                    new_puzzle = clone_puzzle(puzzle)
-                    new_puzzle[y][x] = "7"
-                    if puzzle_is_workable(new_puzzle):
-                        candidates.append(new_puzzle)
-                if can_go_down(down):
-                    new_puzzle = clone_puzzle(puzzle)
-                    new_puzzle[y][x] = "J"
-                    if puzzle_is_workable(new_puzzle):
-                        candidates.append(new_puzzle)
-            if can_go_up(up) and can_go_down(down):
+        if can_go_right(right):
+            if can_go_down(down):
                 new_puzzle = clone_puzzle(puzzle)
-                new_puzzle[y][x] = "|"
+                new_puzzle[y][x] = "F"
                 if puzzle_is_workable(new_puzzle):
                     candidates.append(new_puzzle)
-            if candidates:
-                return candidates, skip_coordinates + [(x, y)]
+            if can_go_up(up):
+                new_puzzle = clone_puzzle(puzzle)
+                new_puzzle[y][x] = "L"
+                if puzzle_is_workable(new_puzzle):
+                    candidates.append(new_puzzle)
+            if can_go_left(left):
+                new_puzzle = clone_puzzle(puzzle)
+                new_puzzle[y][x] = "-"
+                if puzzle_is_workable(new_puzzle):
+                    candidates.append(new_puzzle)
+        if can_go_left(left):
+            if can_go_up(up):
+                new_puzzle = clone_puzzle(puzzle)
+                new_puzzle[y][x] = "7"
+                if puzzle_is_workable(new_puzzle):
+                    candidates.append(new_puzzle)
+            if can_go_down(down):
+                new_puzzle = clone_puzzle(puzzle)
+                new_puzzle[y][x] = "J"
+                if puzzle_is_workable(new_puzzle):
+                    candidates.append(new_puzzle)
+        if can_go_up(up) and can_go_down(down):
+            new_puzzle = clone_puzzle(puzzle)
+            new_puzzle[y][x] = "|"
+            if puzzle_is_workable(new_puzzle):
+                candidates.append(new_puzzle)
+        if candidates:
+            return candidates, skip_coordinates + [(x, y)]
     # no valid options
     return [], skip_coordinates
 
@@ -409,6 +411,12 @@ def part_one(raw_puzzle: str) -> tuple[int, list[list[str]]]:
 def part_two(raw_puzzle: str) -> int:
     debug_by_print = raw_puzzle not in PART_TWO_TEST_INPUTS
     part_one_result = part_one(raw_puzzle)[1]
+    dots = sorted(
+        (x, y)
+        for y, row in enumerate(part_one_result)
+        for x, char in enumerate(row)
+        if char == "."
+    )
     print("starting!")
     print_puzzle(part_one_result)
     puzzles_seen = set()
@@ -420,8 +428,9 @@ def part_two(raw_puzzle: str) -> int:
     heapq.heappush(
         candidates,
         (
-            part_one_result,
             coordinates_skipped,
+            part_one_result,
+            dots,
         ),
     )
     steps_run = 0
@@ -429,12 +438,13 @@ def part_two(raw_puzzle: str) -> int:
         if debug_by_print:
             print(steps_run, "\t", len(candidates))
         elif steps_run % 100 == 0:
-            print(steps_run, '\t', len(candidates), end='\r')
+            print(steps_run, "\t", len(candidates), end="\r")
         steps_run += 1
         try:
             (
-                puzzle,
                 candidate_coordinates_skipped,
+                puzzle,
+                internal_dots,
             ) = heapq.heappop(candidates)
         except IndexError:
             raise ValueError("out of solutions")
@@ -464,7 +474,7 @@ def part_two(raw_puzzle: str) -> int:
                 return print_cost(puzzle)
             # run through part 1 as many times as possible on this candidate
             if debug_by_print:
-                print("run through p1", candidate_coordinates_skipped)
+                print("run through p1", len(candidate_coordinates_skipped), len(internal_dots))
             while True:
                 new_puzzle = infer_shapes(puzzle)
                 if puzzles_equivalent(puzzle, new_puzzle):
@@ -474,29 +484,29 @@ def part_two(raw_puzzle: str) -> int:
             if debug_by_print:
                 print("taking a guess")
             new_candidates, coordinates_skipped = take_a_guess(
-                puzzle, candidate_coordinates_skipped
+                puzzle,
+                internal_dots,
+                candidate_coordinates_skipped,
             )
-            if debug_by_print:
-                if new_candidates:
-                    print("got coordinates from", coordinates_skipped[-1])
-                else:
-                    print("nope")
-
             # retry, skipping where we just were, just in case
             heapq.heappush(
                 candidates,
                 (
-                    puzzle,
                     coordinates_skipped,
+                    puzzle,
+                    internal_dots[:],
                 ),
             )
+            if new_candidates:
+                internal_dots.remove(coordinates_skipped[-1])
             for new_candidate in new_candidates:
                 # add, starting again in the top left
                 heapq.heappush(
                     candidates,
                     (
-                        new_candidate,
                         [],
+                        new_candidate,
+                        internal_dots[:],
                     ),
                 )
 
