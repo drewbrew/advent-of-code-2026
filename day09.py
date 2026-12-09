@@ -232,9 +232,15 @@ def addition_would_force_loop(
         "J": [(-1, 0), (0, -1)],
         "L": [(1, 0), (0, -1)],
     }[prospective_character]
-    possible_neighbors = [
-        ((x + dx, y + dy), puzzle[(y + dy)][(x + dx)]) for (dx, dy) in deltas
-    ]
+    if x == 0 or y == 0:
+        # skip
+        return not puzzle_is_workable(puzzle)
+    try:
+        possible_neighbors = [
+            ((x + dx, y + dy), puzzle[(y + dy)][(x + dx)]) for (dx, dy) in deltas
+        ]
+    except IndexError:
+        return not puzzle_is_workable(puzzle)
     dot_found = False
     real_x, real_y = (-1, -1)
     for (x1, y1), neighbor in possible_neighbors:
