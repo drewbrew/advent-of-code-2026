@@ -261,7 +261,10 @@ def addition_would_force_loop(
     up, down, left, right = get_neighbors(puzzle, real_x, real_y)
     route_up_possible = up in ROUTE_UP_OPTIONS and (real_x, real_y - 1) != (x, y)
     route_left_possible = left in ROUTE_LEFT_OPTIONS and (real_x - 1, real_y) != (x, y)
-    route_right_possible = right in ROUTE_RIGHT_OPTIONS and (real_x + 1, real_y) != (x, y)
+    route_right_possible = right in ROUTE_RIGHT_OPTIONS and (real_x + 1, real_y) != (
+        x,
+        y,
+    )
     route_down_possible = down in ROUTE_DOWN_OPTIONS and (real_x, real_y + 1) != (x, y)
     if (
         route_right_possible
@@ -281,7 +284,7 @@ def addition_would_force_loop(
                     # came in from the right, going down
                     new_char = "F"
                 case (0, 1):
-                    new_char = '|'
+                    new_char = "|"
                 case (0, -1):
                     # came in from above, going down
                     new_char = "|"
@@ -294,7 +297,7 @@ def addition_would_force_loop(
                     # came in from the right
                     new_char = "L"
                 case (0, 1):
-                    new_char = '|'
+                    new_char = "|"
                 case (0, -1):
                     new_char = "|"
         if route_right_possible:
@@ -304,7 +307,7 @@ def addition_would_force_loop(
                     new_char = "-"
                 case (-1, 0):
                     # in from the right
-                    new_char = '-'
+                    new_char = "-"
                 case (0, 1):
                     # from below
                     new_char = "F"
@@ -315,7 +318,7 @@ def addition_would_force_loop(
             match (delta_x, delta_y):
                 case (1, 0):
                     # came in from the left, going left
-                    new_char = '-'
+                    new_char = "-"
                 case (-1, 0):
                     # from the right
                     new_char = "-"
@@ -325,10 +328,10 @@ def addition_would_force_loop(
                 case (0, -1):
                     # from above
                     new_char = "J"
-        assert puzzle[real_y][real_x] == '.'
+        assert puzzle[real_y][real_x] == "."
         puzzle[real_y][real_x] = new_char
         valid = puzzle_is_workable(puzzle)
-        puzzle[real_y][real_x] = '.'
+        puzzle[real_y][real_x] = "."
         return not valid
 
     return False
@@ -525,6 +528,72 @@ def part_one(raw_puzzle: str) -> tuple[int, list[list[str]]]:
     return print_cost(new_puzzle), new_puzzle
 
 
+def run_iteration(
+    puzzle: list[list[str]],
+    candidate_coordinates_skipped: list[tuple[int, int]],
+    internal_dots: list[tuple[int, int]],
+    puzzles_seen: set[tuple[str, tuple[tuple[int, int], ...]]],
+    debug_by_print: bool = False,
+) -> tuple[list[list[str]], list[tuple[int, int]], list[tuple[int, int]]]:
+    results = []
+    if (
+        (string_version := stringify_puzzle(puzzle)),
+        tuple(candidate_coordinates_skipped),
+    ) in puzzles_seen:
+        return []
+    else:
+        puzzles_seen.add(
+            (
+                string_version,
+                tuple(candidate_coordinates_skipped),
+            )
+        )
+        if "." in string_version and len(
+            candidate_coordinates_skipped
+        ) >= string_version.count("."):
+            return []
+        if not puzzle_is_workable(puzzle):
+            return []
+        if "." not in string_version:
+            if debug_by_print:
+                print("\nend")
+            print_puzzle(puzzle)
+            # DONE!
+            raise ResultFound(print_cost(puzzle))
+        # run through part 1 as many times as possible on this candidate
+        while True:
+            new_puzzle = infer_shapes(puzzle)
+            if puzzles_equivalent(puzzle, new_puzzle):
+                break
+            puzzle = new_puzzle
+        # then pick our first valid spot
+        new_candidates, coordinates_skipped = take_a_guess(
+            puzzle,
+            internal_dots,
+            candidate_coordinates_skipped,
+        )
+        # retry, skipping where we just were, just in case
+        results.append(
+            (
+                puzzle,
+                coordinates_skipped,
+                internal_dots[:],
+            ),
+        )
+        if new_candidates:
+            internal_dots.remove(coordinates_skipped[-1])
+        for new_candidate in new_candidates:
+            # add, starting again in the top left
+            results.append(
+                (
+                    new_candidate,
+                    [],
+                    internal_dots[:],
+                ),
+            )
+    return results
+
+
 def part_two(raw_puzzle: str) -> int:
     debug_by_print = raw_puzzle not in PART_TWO_TEST_INPUTS
     part_one_result = part_one(raw_puzzle)[1]
@@ -553,7 +622,7 @@ def part_two(raw_puzzle: str) -> int:
     steps_run = 0
     while True:
         if debug_by_print:
-            print(steps_run, "\t", len(candidates))
+            print(steps_run, "\t", len(candidates), " " * 10, end="\r")
         elif steps_run % 100 == 0:
             print(steps_run, "\t", len(candidates), end="\r")
         steps_run += 1
@@ -565,71 +634,21 @@ def part_two(raw_puzzle: str) -> int:
             ) = heapq.heappop(candidates)
         except IndexError:
             raise ValueError("out of solutions")
-        if (
-            (string_version := stringify_puzzle(puzzle)),
-            tuple(candidate_coordinates_skipped),
-        ) in puzzles_seen:
-            continue
-        else:
-            puzzles_seen.add(
-                (
-                    string_version,
-                    tuple(candidate_coordinates_skipped),
-                )
-            )
-            if "." in string_version and len(
-                candidate_coordinates_skipped
-            ) >= string_version.count("."):
-                continue
-            if not puzzle_is_workable(puzzle):
-                continue
-            if "." not in string_version:
-                if debug_by_print:
-                    print("end")
-                print_puzzle(puzzle)
-                # DONE!
-                return print_cost(puzzle)
-            # run through part 1 as many times as possible on this candidate
-            if debug_by_print:
-                print(
-                    "run through p1",
-                    len(candidate_coordinates_skipped),
-                    len(internal_dots),
-                )
-            while True:
-                new_puzzle = infer_shapes(puzzle)
-                if puzzles_equivalent(puzzle, new_puzzle):
-                    break
-                puzzle = new_puzzle
-            # then pick our first valid spot
-            if debug_by_print:
-                print("taking a guess")
-            new_candidates, coordinates_skipped = take_a_guess(
+        try:
+            for result in run_iteration(
                 puzzle,
-                internal_dots,
                 candidate_coordinates_skipped,
-            )
-            # retry, skipping where we just were, just in case
-            heapq.heappush(
-                candidates,
-                (
-                    puzzle,
-                    coordinates_skipped,
-                    internal_dots[:],
-                ),
-            )
-            if new_candidates:
-                internal_dots.remove(coordinates_skipped[-1])
-            for new_candidate in new_candidates:
-                # add, starting again in the top left
-                heapq.heappush(
-                    candidates,
-                    (
-                        new_candidate,
-                        [],
-                        internal_dots[:],
-                    ),
-                )
+                internal_dots,
+                puzzles_seen,
+                debug_by_print,
+            ):
+                heapq.heappush(candidates, result)
+        except ResultFound as exc:
+            return int(str(exc))
+
+
+class ResultFound(Exception):
+    pass
 
 
 def main():
