@@ -1,7 +1,6 @@
 from math import ceil, sqrt
 from pathlib import Path
 
-
 TEST_INPUT = """Seed: abcde
 Password start: 60
 Password length: 8"""
@@ -71,7 +70,8 @@ def part_two(puzzle: str) -> str:
     length = int(length_line.split(": ")[1])
     seed_length = len(seed)
     result = "".join(
-        seed[find_original_index(start + index - 1, seed_length)] for index in range(length)
+        seed[find_original_index(start + index - 1, seed_length)]
+        for index in range(length)
     )
     return result
 
