@@ -140,7 +140,24 @@ def part_one(puzzle: str) -> int:
 
 
 def part_two(puzzle: str) -> int:
-    return solve_interval(tuple(puzzle.splitlines()), 0, -1 * 10**100, 10**100)
+    # it works out that whatever the largest number in the puzzle input is
+    # also happens to be our boundary, so if we build a range from -x to x
+    # and then divide and conquer, it works
+    max_boundary = 0
+    for line in puzzle.splitlines():
+        items = line.split()
+        for item in items:
+            try:
+                int_val = int(item)
+            except ValueError:
+                pass
+            else:
+                if abs(int_val) > max_boundary:
+                    max_boundary = abs(int_val)
+
+    return solve_interval(
+        tuple(puzzle.splitlines()), 0, -1 * max_boundary, 1 * max_boundary
+    )
 
 
 def main():
