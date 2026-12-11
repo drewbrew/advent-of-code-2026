@@ -156,19 +156,22 @@ def reverse_engineer(instructions: list[str], target: int) -> set[tuple[int, int
                 case _:
                     raise ValueError('bad math')
         else:
-            for target in starts:
-                operand1, plus_minus, operand2 = instruction.split(' = ')[1].split()
-                match plus_minus:
-                    case '+':
-                        assert operand1 == 'acc'
-                        target -= int(operand2)
-                    case '-':
-                        assert operand2 == 'acc'
-                        target = int(operand1) - target
-                    case _:
-                        raise ValueError('unknown instruction')
-                # print('adding', target, 'from', line)
-                next_inputs.add(target)
+            operand1, plus_minus, operand2 = instruction.split(' = ')[1].split()
+            match plus_minus:
+                case '+':
+                    assert operand1 == 'acc'
+                    operand2 = int(operand2)
+                    starts |= {
+                        target - operand2 for target in starts
+                    }
+                case '-':
+                    assert operand2 == 'acc'
+                    operand1 = int(operand1)
+                    starts |= {
+                        operand1 - target for target in starts
+                    }
+                case _:
+                    raise ValueError('unknown instruction')
         print(line_number, line, len(next_inputs))
 
         starts = next_inputs
