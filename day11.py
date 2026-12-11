@@ -1,3 +1,4 @@
+from functools import cache
 from pathlib import Path
 
 TEST_INPUT = """acc = acc + 48 if acc < 460
@@ -15,33 +16,33 @@ acc = acc + -359"""
 
 
 def run_single_instruction(instruction: str, start: int) -> int:
-        try:
-            instruction, condition = instruction.split(' if ')
-        except (TypeError, ValueError):
-            instruction = instruction
-            condition = ''
-        if condition:
-            acc, sign, value = condition.split()
-            assert acc == 'acc'
-            value = int(value)
-            match sign:
-                case '>':
-                    if start <= value:
-                        return start
-                case '<':
-                    if start >= value:
-                        return start
-                case '_':
-                    raise ValueError(f'invalid instruction {instruction}')
-        operand1, plus_minus, operand2 = instruction.split(' = ')[1].split()
-        match plus_minus:
-            case '+':
-                assert operand1 == 'acc'
-                start += int(operand2)
-            case '-':
-                assert operand2 == 'acc'
-                start = int(operand1) - start
-        return start
+    try:
+        instruction, condition = instruction.split(" if ")
+    except TypeError, ValueError:
+        instruction = instruction
+        condition = ""
+    if condition:
+        acc, sign, value = condition.split()
+        assert acc == "acc"
+        value = int(value)
+        match sign:
+            case ">":
+                if start <= value:
+                    return start
+            case "<":
+                if start >= value:
+                    return start
+            case "_":
+                raise ValueError(f"invalid instruction {instruction}")
+    operand1, plus_minus, operand2 = instruction.split(" = ")[1].split()
+    match plus_minus:
+        case "+":
+            assert operand1 == "acc"
+            start += int(operand2)
+        case "-":
+            assert operand2 == "acc"
+            start = int(operand1) - start
+    return start
 
 
 def run_instructions(instructions: list[str], start: int) -> int:
@@ -50,133 +51,88 @@ def run_instructions(instructions: list[str], start: int) -> int:
     return start
 
 
-def condense_to_ranges(numbers: set[int]) -> set[tuple[int, int]]:
-    if not numbers:
-        return set()
+def run_instruction_on_interval(line: str, low: int, high: int) -> tuple[int, int]:
+    operand1, operator, operand2 = line.split()
+    if operator == "+":
+        assert operand1 == "acc"
+        value = int(operand2)
+        return low + value, high + value
+    if operator == "-":
+        assert operand2 == "acc"
+        value = int(operand1)
+        return value - high, value - low
+    raise ValueError("Invalid math")
 
-    # Sort and remove duplicates
-    sorted_nums = sorted(set(numbers))
-    ranges = set()
-    start = prev = sorted_nums[0]
 
-    for num in sorted_nums[1:]:
-        if num == prev + 1:
-            prev = num
+@cache
+def solve_interval(
+    instructions: tuple[str], line_number: int, low: int, high: int
+) -> int:
+    if low > high:
+        return 0
+
+    if line_number == len(instructions):
+        return low <= 2026 and high >= 2026
+
+    line = instructions[line_number].replace("acc = ", "")
+    if " if " not in line:
+        return solve_interval(
+            instructions,
+            line_number + 1,
+            *run_instruction_on_interval(line, low, high),
+        )
+
+    instruction, condition = line.split(" if ")
+    src, comparator, dest = condition.split()
+    threshold = int(dest)
+    assert src == "acc"
+    if comparator == ">":
+        if low > threshold:
+            # everything ok
+            return solve_interval(
+                instructions,
+                line_number + 1,
+                *run_instruction_on_interval(instruction, low, high),
+            )
+        elif threshold >= high:
+            # no-op
+            return solve_interval(instructions, line_number + 1, low, high)
         else:
-            ranges.add((start, prev))
-            start = prev = num
-
-    # Append the final range
-    ranges.add(start, prev)
-    return ranges
-
-
-def run_part_two_internal(instructions: list[str], target: int) -> set[tuple[int, int]]:
-    ranges = {((int(-1e100), int(-1e100)), (int(1e100), int(1e100)))}
-    for line in instructions:
-        new_ranges = set()
-        for (start, original_start), (end, original_end) in ranges:
-            low = run_single_instruction(line, start)
-            high = run_single_instruction(line, end)
-            low, high = sorted([low, high])
-            if high - low == end - start:
-                # no change
-                new_ranges.add((low, high))
-            else:
-                # we had a split!
-                assert ' if ' in line
-                sign, boundary = line.split()[-2:]
-                boundary = int(boundary)
-                if sign == '>':
-                    mid_low = run_single_instruction(line, boundary)
-                    mid_high = run_single_instruction(line, boundary + 1)
-                    mid_low, mid_high = sorted([mid_low, mid_high])
-                    assert mid_high - mid_low != 1
-                    new_ranges |= {(low, mid_low), (mid_high, high)}
-                elif sign == '<':
-                    mid_low = run_single_instruction(line, boundary - 1)
-                    mid_high = run_single_instruction(line, boundary)
-                    mid_low, mid_high = sorted([mid_low, mid_high])
-                    assert mid_high - mid_low != 1
-                    new_ranges |= {(low, mid_low), (mid_high, high)}
-        ranges = new_ranges
-        new_ranges = set()
-    return ranges
-
-
-def reverse_engineer(instructions: list[str], target: int) -> set[tuple[int, int]]:
-    starts = {target}
-    for line_number, line in reversed(list(enumerate(instructions))):
-        next_inputs = set()
-        try:
-            instruction, condition = line.split(' if ')
-        except (TypeError, ValueError):
-            instruction = line
-            condition = ''
-        if condition:
-            # print('got a condition on', line)
-            # add the case for the instruction being skipped
-            # while pruning in advance
-            next_inputs |= {old for old in starts if run_single_instruction(line, old) in starts}
-            # we need to find all possible values where the accumulator
-            # entering this step *and* satisfying the conditional would
-            # yield any of our starts
-
-            boundary = int(condition.split()[2])
-            sign = condition.split()[1]
-            operand1, plus_minus, operand2 = instruction.split(' = ')[1].split()
-            match (sign, plus_minus):
-                case ('>', '+'):
-                    modifier = int(operand2)
-                    for target in starts:
-                        if target - modifier > boundary:
-                            # this would've been run
-                            # print('>+: adding', target - modifier)
-                            next_inputs.add(target - modifier)
-                case ('<', '+'):
-                    modifier = int(operand2)
-                    for target in starts:
-                        if target - modifier < boundary:
-                            # this would've been run
-                            # print('<+: adding', target - modifier)
-                            next_inputs.add(target - modifier)
-                case (">", "-"):
-                    modifier = int(operand1)
-                    for target in starts:
-                        if modifier - target > boundary:
-                            # this would've been run
-                            # print('>-: adding', modifier - target)
-                            next_inputs.add(modifier - target)
-                case ('<', "-"):
-                    modifier = int(operand1)
-                    for target in starts:
-                        if modifier - target < boundary:
-                            # print('<-: adding', target - modifier)
-                            next_inputs.add(modifier - target)
-                case _:
-                    raise ValueError('bad math')
+            # some of each
+            return solve_interval(
+                instructions,
+                line_number + 1,
+                low,
+                threshold,
+            ) + solve_interval(
+                instructions,
+                line_number + 1,
+                *run_instruction_on_interval(instruction, threshold + 1, high),
+            )
+    else:
+        assert comparator == "<"
+        if high < threshold:
+            # everything ok
+            return solve_interval(
+                instructions,
+                line_number + 1,
+                *run_instruction_on_interval(instruction, low, high),
+            )
+        elif threshold <= low:
+            # no-op
+            return solve_interval(instructions, line_number + 1, low, high)
         else:
-            operand1, plus_minus, operand2 = instruction.split(' = ')[1].split()
-            match plus_minus:
-                case '+':
-                    assert operand1 == 'acc'
-                    operand2 = int(operand2)
-                    next_inputs |= {
-                        target - operand2 for target in starts
-                    }
-                case '-':
-                    assert operand2 == 'acc'
-                    operand1 = int(operand1)
-                    next_inputs |= {
-                        operand1 - target for target in starts
-                    }
-                case _:
-                    raise ValueError('unknown instruction')
-        print(line_number, line, len(next_inputs))
-
-        starts = next_inputs
-        next_inputs = set()
-    return starts
+            # some of each
+            return solve_interval(
+                instructions,
+                line_number + 1,
+                *run_instruction_on_interval(instruction, low, threshold - 1),
+            ) + solve_interval(
+                instructions,
+                line_number + 1,
+                threshold,
+                high,
+            )
 
 
 def part_one(puzzle: str) -> int:
@@ -184,22 +140,16 @@ def part_one(puzzle: str) -> int:
 
 
 def part_two(puzzle: str) -> int:
-    candidates = reverse_engineer(puzzle.splitlines(), 2026)
-
-    if TEST_INPUT == puzzle:
-        assert candidates == {412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447,
-448, 449, 450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477,
-478, 481, 486, 489, 490, 495, 496, 497, 498, 503, 504, 507}, sorted(candidates)
-    return len(candidates)
+    return solve_interval(tuple(puzzle.splitlines()), 0, -1 * 10**100, 10**100)
 
 
 def main():
     assert (calculated := part_one(TEST_INPUT)) == 3545, calculated
-    puzzle = Path('day11.txt').read_text()
+    puzzle = Path("day11.txt").read_text()
     print(part_one(puzzle))
     assert (calculated := part_two(TEST_INPUT)) == 40, calculated
     print(part_two(puzzle))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
