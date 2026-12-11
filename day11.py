@@ -161,13 +161,13 @@ def reverse_engineer(instructions: list[str], target: int) -> set[tuple[int, int
                 case '+':
                     assert operand1 == 'acc'
                     operand2 = int(operand2)
-                    starts |= {
+                    next_inputs |= {
                         target - operand2 for target in starts
                     }
                 case '-':
                     assert operand2 == 'acc'
                     operand1 = int(operand1)
-                    starts |= {
+                    next_inputs |= {
                         operand1 - target for target in starts
                     }
                 case _:
